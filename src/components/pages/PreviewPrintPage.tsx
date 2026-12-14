@@ -120,6 +120,7 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
     const [showSignature, setShowSignature] = useState(true);
     const [selectedProdi, setSelectedProdi] = useState<string>('all');
     const [selectedDay, setSelectedDay] = useState<string>('all');
+    const [selectedLecturer, setSelectedLecturer] = useState<string>('all');
     const [showSignaturePanel, setShowSignaturePanel] = useState(false);
     const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
     const [isPrintMingguGuideOpen, setIsPrintMingguGuideOpen] = useState(false);
@@ -181,13 +182,16 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
         return DAY_ORDER.filter(day => set.has(day));
     }, [bapData]);
 
+    const lecturerList = useMemo(() => Array.from(new Set(bapData.map(d => d.pengajar).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id')), [bapData]);
+
     // Filter bapData by selected prodi and day
     const filteredBapData = useMemo(() => {
         let result = bapData;
         if (selectedProdi !== 'all') result = result.filter(d => d.prodi === selectedProdi);
         if (selectedDay !== 'all') result = result.filter(d => d.hari === selectedDay);
+        if (selectedLecturer !== 'all') result = result.filter(d => d.pengajar === selectedLecturer);
         return result;
-    }, [bapData, selectedProdi, selectedDay]);
+    }, [bapData, selectedProdi, selectedDay, selectedLecturer]);
 
     const groupedData = useMemo(() => groupSessions(filteredBapData), [filteredBapData]);
 
@@ -243,6 +247,7 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
         setCurrentIndex(0);
         setSelectedProdi('all');
         setSelectedDay('all');
+        setSelectedLecturer('all');
     };
 
     const handleModeChange = (mode: PrintMode) => {
@@ -257,6 +262,11 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
 
     const handleDayChange = (day: string) => {
         setSelectedDay(day);
+        setCurrentIndex(0);
+    };
+
+    const handleLecturerChange = (lecturer: string) => {
+        setSelectedLecturer(lecturer);
         setCurrentIndex(0);
     };
 
@@ -419,6 +429,17 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
                                         {day}
                                     </FilterChip>
                                 ))}
+                            </div>
+                        </div>
+
+                        {/* Filter Dosen */}
+                        <div className="pt-3 border-t border-rule/60">
+                            <span className="font-semibold text-muted-foreground uppercase tracking-wider block mb-2">
+                                Dosen ({selectedLecturer === 'all' ? 'Semua' : selectedLecturer})
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                                <FilterChip selected={selectedLecturer === 'all'} onClick={() => handleLecturerChange('all')}>Semua Dosen</FilterChip>
+                                {lecturerList.map(lecturer => <FilterChip key={lecturer} selected={selectedLecturer === lecturer} onClick={() => handleLecturerChange(lecturer)}>{lecturer}</FilterChip>)}
                             </div>
                         </div>
 
@@ -685,6 +706,17 @@ const PreviewPrintPage: React.FC<PreviewPrintPageProps> = ({
                                         {day}
                                     </FilterChip>
                                 ))}
+                            </div>
+                        </PanelBody>
+                    </Panel>
+
+                    {/* Lecturer filter */}
+                    <Panel>
+                        <PanelHeader icon={<Filter />} title="Dosen" meta={selectedLecturer === 'all' ? 'Semua dosen' : selectedLecturer} />
+                        <PanelBody>
+                            <div className="flex flex-wrap gap-1.5">
+                                <FilterChip selected={selectedLecturer === 'all'} onClick={() => handleLecturerChange('all')}>Semua</FilterChip>
+                                {lecturerList.map(lecturer => <FilterChip key={lecturer} selected={selectedLecturer === lecturer} onClick={() => handleLecturerChange(lecturer)}>{lecturer}</FilterChip>)}
                             </div>
                         </PanelBody>
                     </Panel>
