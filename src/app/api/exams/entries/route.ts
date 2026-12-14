@@ -3,6 +3,10 @@ import { db, examScheduleEntries, examSchedules } from "@/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 
+const normalize = (value: unknown) => String(value ?? "").trim().toLocaleLowerCase("id-ID").replace(/\s+/g, " ");
+const entryKey = (item: any) => [item.tanggal, item.jam, item.kodeMk ?? item.kode_mk, item.mataKuliah ?? item.mata_kuliah, item.golongan, item.ruang]
+  .map(normalize).join("|");
+
 export async function GET(req: Request) {
   try {
     const user = await getSessionUser();
@@ -56,10 +60,22 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Jadwal ujian tidak ditemukan atau bukan milik Anda." }, { status: 403 });
       }
 
+      const existing = scheduleIds.length ? await db.query.examScheduleEntries.findMany({
+        where: and(inArray(examScheduleEntries.examScheduleId, scheduleIds), eq(examScheduleEntries.userId, user.id)),
+      }) : [];
+      const knownKeys = new Set(existing.map((entry) => `${entry.examScheduleId}|${entryKey(entry)}`));
+      const uniqueBody = body.filter((item: any) => {
+        const key = `${item.scheduleId}|${entryKey(item)}`;
+        if (knownKeys.has(key)) return false;
+        knownKeys.add(key);
+        return true;
+      });
+      if (uniqueBody.length === 0) return NextResponse.json([]);
+
       const inserted = await db
         .insert(examScheduleEntries)
         .values(
-          body.map((item: any) => ({
+          uniqueBody.map((item: any) => ({
             examScheduleId: item.scheduleId,
             userId: user.id,
             hari: item.hari || "",
@@ -90,6 +106,13 @@ export async function POST(req: Request) {
     });
     if (!userSchedule) {
       return NextResponse.json({ error: "Jadwal ujian tidak ditemukan atau bukan milik Anda." }, { status: 403 });
+    }
+
+    const duplicates = await db.query.examScheduleEntries.findMany({
+      where: and(eq(examScheduleEntries.examScheduleId, scheduleId), eq(examScheduleEntries.userId, user.id)),
+    });
+    if (duplicates.some((entry) => entryKey(entry) === entryKey(body))) {
+      return NextResponse.json({ error: "Jadwal ini sudah ada." }, { status: 409 });
     }
 
     const [newEntry] = await db
